@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AX Navigator - AI 전환 준비도 진단도구</title>
+<style>
+  :root {
+    --navy: #14213d; --teal: #0f9d8a; --teal-soft: #e3f5f2; --amber: #f2a900;
+    --red: #d64545; --bg: #f4f6fa; --card: #ffffff; --line: #dfe4ee;
+    --text: #1d2433; --muted: #667089;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.55; }
+  header { background: var(--navy); color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: -0.3px; }
+  header p { margin: 4px 0 0; font-size: 13px; color: #b9c3d9; }
+  nav { background: #fff; border-bottom: 1px solid var(--line); display: flex; gap: 4px; padding: 0 16px;
+    position: sticky; top: 0; z-index: 5; overflow-x: auto; }
+  nav button { border: 0; background: none; padding: 14px 16px; font-size: 14px; color: var(--muted);
+    cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; font-family: inherit; }
+  nav button.on { color: var(--navy); font-weight: 700; border-bottom-color: var(--teal); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 80px; }
+  section { display: none; }
+  section.on { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 17px; }
+  .card h3 { margin: 18px 0 8px; font-size: 15px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  label.f { display: block; font-size: 13px; color: var(--muted); }
+  label.f input, label.f select, label.f textarea, textarea.note {
+    display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--line);
+    border-radius: 8px; font-size: 14px; font-family: inherit; color: var(--text); background: #fff; }
+  textarea { resize: vertical; min-height: 64px; }
+  .btn { border: 1px solid var(--navy); background: var(--navy); color: #fff; padding: 9px 16px;
+    border-radius: 8px; font-size: 14px; cursor: pointer; font-family: inherit; }
+  .btn.ghost { background: #fff; color: var(--navy); }
+  .btn.teal { background: var(--teal); border-color: var(--teal); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .progress { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 8px 0 4px; }
+  .progress i { display: block; height: 100%; background: var(--teal); width: 0; transition: width .2s; }
+  .q { padding: 12px 0; border-top: 1px solid var(--line); }
+  .q p { margin: 0 0 8px; font-size: 14px; }
+  .scale { display: flex; gap: 6px; flex-wrap: wrap; }
+  .scale label { flex: 1; min-width: 92px; text-align: center; border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 4px; font-size: 12px; cursor: pointer; color: var(--muted); background: #fff; }
+  .scale input { position: absolute; opacity: 0; pointer-events: none; }
+  .scale label.sel { background: var(--teal-soft); border-color: var(--teal); color: var(--navy); font-weight: 700; }
+  .scale label:focus-within { outline: 2px solid var(--teal); }
+  .area-tag { display: inline-block; background: var(--teal-soft); color: #0b6f62; font-size: 12px;
+    padding: 2px 8px; border-radius: 10px; margin-left: 6px; font-weight: 400; }
+  .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .kpi div { background: var(--bg); border-radius: 10px; padding: 14px; }
+  .kpi b { display: block; font-size: 26px; color: var(--navy); }
+  .kpi span { font-size: 12px; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: center; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; min-width: 90px; position: relative; }
+  .bar i { display: block; height: 100%; border-radius: 4px; background: var(--teal); }
+  .bar u { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--navy); }
+  .flag { border-left: 4px solid var(--amber); background: #fff8e6; padding: 10px 12px; border-radius: 6px;
+    margin-bottom: 8px; font-size: 13px; }
+  .flag b { display: block; }
+  .road { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .road > div { background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+  .road h4 { margin: 0 0 8px; font-size: 14px; color: var(--navy); }
+  .road ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  .road li { margin-bottom: 6px; }
+  .road small { color: var(--muted); }
+  .empty { color: var(--muted); font-size: 14px; padding: 20px 0; text-align: center; }
+  pre.out { white-space: pre-wrap; word-break: break-word; background: var(--bg); border-radius: 10px;
+    padding: 14px; font-size: 13px; font-family: inherit; margin: 12px 0 0; max-height: 520px; overflow: auto; }
+  .warn { color: var(--red); font-size: 13px; }
+  .rep-head { display: none; }
+  @media print {
+    header, nav, .noprint, section:not(#s-report) { display: none !important; }
+    section#s-report { display: block !important; }
+    body { background: #fff; }
+    main { max-width: none; padding: 0; }
+    .card { border: 0; padding: 8px 0; break-inside: avoid; }
+    .rep-head { display: block; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>AX Navigator</h1>
+  <p>컨설턴트를 위한 AI 전환(AX) 준비도 진단도구 · 6개 영역 24문항 → 점수, 우선순위, 90일 로드맵</p>
+</header>
+<nav id="nav">
+  <button data-tab="setup" class="on">1. 고객 정보</button>
+  <button data-tab="survey">2. 진단 문항</button>
+  <button data-tab="report">3. 진단 보고서</button>
+  <button data-tab="ai">4. AI 심층 분석</button>
+</nav>
+<main>
+
+<section id="s-setup" class="on">
+  <div class="card">
+    <h2>고객 정보</h2>
+    <p class="hint">입력 내용은 이 브라우저(localStorage)에만 저장되며 외부로 전송되지 않습니다.</p>
+    <div class="grid">
+      <label class="f">고객사명<input id="c-name" placeholder="예: (주)한빛정밀"></label>
+      <label class="f">업종
+        <select id="c-industry"></select>
+      </label>
+      <label class="f">임직원 규모
+        <select id="c-size">
+          <option value="">선택</option><option>10명 미만</option><option>10~49명</option>
+          <option>50~299명</option><option>300~999명</option><option>1,000명 이상</option>
+        </select>
+      </label>
+      <label class="f">담당 컨설턴트<input id="c-consultant"></label>
+      <label class="f">진단일<input id="c-date" type="date"></label>
+    </div>
+    <label class="f" style="margin-top:12px">고객의 핵심 과제 / 진단 목적
+      <textarea id="c-goal" placeholder="예: 견적·수주 업무 리드타임 단축, 생성형 AI 전사 도입 타당성 검토"></textarea>
+    </label>
+  </div>
+  <div class="card">
+    <h2>진단 기준 설정</h2>
+    <p class="hint">가중치와 목표 수준은 컨설턴트의 판단값입니다. 업종 프리셋은 출발점으로 제공하는 예시이며 통계적 벤치마크가 아니므로 고객 상황에 맞게 조정하세요.</p>
+    <div class="grid" id="weights"></div>
+    <label class="f" style="margin-top:14px">목표 수준 (전 영역 공통): <b id="target-val"></b>점
+      <input id="target" type="range" min="40" max="100" step="5">
+    </label>
+  </div>
+  <div class="row noprint">
+    <button class="btn teal" data-go="survey">진단 시작 →</button>
+    <button class="btn ghost" id="btn-sample">예시 데이터 채우기</button>
+    <button class="btn ghost" id="btn-import">불러오기(JSON)</button>
+    <button class="btn ghost" id="btn-reset">전체 초기화</button>
+    <input type="file" id="file" accept="application/json" hidden>
+  </div>
+</section>
+
+<section id="s-survey">
+  <div class="card" style="position:sticky; top:49px; z-index:4">
+    <div class="row" style="justify-content:space-between">
+      <b id="prog-text"></b>
+      <button class="btn teal" data-go="report">보고서 보기 →</button>
+    </div>
+    <div class="progress"><i id="prog-bar"></i></div>
+  </div>
+  <div id="survey"></div>
+</section>
+
+<section id="s-report">
+  <div id="report"></div>
+</section>
+
+<section id="s-ai">
+  <div class="card">
+    <h2>AI 심층 분석</h2>
+    <p class="hint">진단 결과를 바탕으로 컨설팅 보고서 초안을 생성합니다. 생성된 내용은 AI 초안이므로 컨설턴트 검토 후 사용하세요.</p>
+    <h3>Genspark AI로 바로 분석</h3>
+    <p class="hint" id="local-hint">로컬 서버에 연결되지 않았습니다. 터미널에서 <b>python3 server.py</b>를 실행한 뒤 http://127.0.0.1:8765 로 접속하면 키 입력 없이 사용할 수 있습니다.</p>
+    <div class="row">
+      <button class="btn teal" id="btn-local" disabled>AI 분석 실행</button>
+      <span id="local-msg" class="hint" style="margin:0"></span>
+    </div>
+    <pre class="out" id="ai-out" hidden></pre>
+    <h3>방법 A. 프롬프트 복사 → Genspark 등 AI 채팅에 붙여넣기</h3>
+    <div class="row">
+      <button class="btn" id="btn-copy">분석 프롬프트 복사</button>
+      <span id="copy-msg" class="hint" style="margin:0"></span>
+    </div>
+    <pre class="out" id="prompt-view"></pre>
+    <h3>방법 B. API 직접 호출 (OpenAI 호환 Chat Completions)</h3>
+    <p class="hint">API 키는 현재 탭(sessionStorage)에만 보관되고, 입력한 엔드포인트로만 전송됩니다. 진단 내용이 해당 AI 서비스로 전송되므로 고객 동의 범위를 확인하세요.</p>
+    <div class="grid">
+      <label class="f">엔드포인트 URL<input id="ai-endpoint" placeholder="https://.../v1/chat/completions"></label>
+      <label class="f">모델명<input id="ai-model" placeholder="모델 ID"></label>
+      <label class="f">API 키<input id="ai-key" type="password" autocomplete="off"></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn teal" id="btn-ai">AI 분석 실행</button>
+      <span id="ai-msg" class="hint" style="margin:0"></span>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+"use strict";
+
+/* ===================== 진단 모델 ===================== */
+var SCALE = ["전혀 아니다", "아니다", "보통", "그렇다", "매우 그렇다"];
+var EFFORT = { low: "0~30일", mid: "31~60일", high: "61~90일" };
+
+var AREAS = [
+  { id: "strategy", name: "전략·리더십", qs: [
+    { t: "경영진이 AI 도입의 목적과 기대 성과를 문서로 정의하고 있다.", act: "경영진 워크숍으로 AI 도입 목적과 성과지표(KPI)를 1페이지로 정의", e: "low" },
+    { t: "AI 과제에 전용 예산과 책임자가 지정되어 있다.", act: "AI 과제 책임자(오너) 지정 및 분기 예산 항목 신설", e: "mid" },
+    { t: "AI 활용 과제가 사업 전략·우선순위와 연결되어 선정된다.", act: "사업 목표 기준의 과제 후보 평가표(효과×난이도) 작성", e: "low" },
+    { t: "AI 투자 성과를 정기적으로 측정하고 의사결정에 반영한다.", act: "과제별 성과 기준선 수립 및 분기 리뷰 체계 운영", e: "high" } ] },
+  { id: "data", name: "데이터 기반", qs: [
+    { t: "핵심 업무 데이터가 디지털로 축적되고 위치·담당자가 파악되어 있다.", act: "핵심 데이터 자산 목록(위치·담당·형식) 작성", e: "low" },
+    { t: "부서 간 데이터를 필요 시 공유·결합할 수 있다.", act: "부서 간 공유 대상 데이터와 접근 절차 합의", e: "mid" },
+    { t: "데이터 품질(정확성·최신성)을 점검하는 기준과 절차가 있다.", act: "핵심 데이터 품질 기준 정의 및 정기 점검 시작", e: "mid" },
+    { t: "문서·지식(매뉴얼, 보고서 등)이 검색·재사용 가능한 형태로 관리된다.", act: "사내 문서 저장소 통합 및 검색 가능한 지식베이스 구축", e: "high" } ] },
+  { id: "tech", name: "기술·인프라", qs: [
+    { t: "클라우드·협업 도구 등 AI 활용에 필요한 기본 IT 환경이 갖춰져 있다.", act: "업무용 협업·클라우드 환경 표준화", e: "mid" },
+    { t: "임직원이 승인된 AI 도구(생성형 AI 등)를 업무에 사용할 수 있다.", act: "승인 AI 도구 선정 및 계정 배포", e: "low" },
+    { t: "주요 업무 시스템이 API 등으로 연동 가능하다.", act: "핵심 시스템 연동 가능성 점검 및 우선 연동 대상 선정", e: "high" },
+    { t: "신규 도구 도입 시 보안·비용 검토 절차가 있다.", act: "도구 도입 검토 체크리스트(보안·비용·대체재) 마련", e: "low" } ] },
+  { id: "people", name: "인재·조직", qs: [
+    { t: "임직원 대상 AI 활용 교육이 정기적으로 이뤄진다.", act: "직무별 AI 활용 교육 과정 개설", e: "mid" },
+    { t: "AI 활용을 주도하는 담당자 또는 조직(챔피언)이 있다.", act: "부서별 AI 챔피언 지정 및 정례 모임 운영", e: "low" },
+    { t: "구성원이 새로운 도구 시도를 장려받고 실패가 용인된다.", act: "소규모 실험 제안 제도 및 사례 공유 세션 운영", e: "low" },
+    { t: "AI 활용 역량이 채용·평가·보상에 반영된다.", act: "직무 역량 모델에 AI 활용 항목 반영", e: "high" } ] },
+  { id: "process", name: "프로세스·적용", qs: [
+    { t: "반복 업무 중 자동화·AI 적용 후보가 식별되어 있다.", act: "부서별 반복 업무 목록화 및 자동화 후보 선정", e: "low" },
+    { t: "실제 업무에 AI를 적용한 사례(파일럿 포함)가 있다.", act: "효과가 명확한 1~2개 업무로 파일럿 실행", e: "mid" },
+    { t: "성공한 적용 사례를 다른 부서로 확산하는 방법이 있다.", act: "성공 사례 표준 템플릿화 및 확산 계획 수립", e: "mid" },
+    { t: "AI 적용 후 업무 절차와 역할이 재설계된다.", act: "AI 적용 업무의 절차·역할(R&R) 재설계", e: "high" } ] },
+  { id: "gov", name: "거버넌스·리스크", qs: [
+    { t: "AI 사용 가이드라인(입력 금지 정보 등)이 있다.", act: "AI 사용 가이드라인(입력 금지 정보·검증 의무) 제정", e: "low" },
+    { t: "개인정보·기밀정보 보호 기준이 AI 사용에도 적용된다.", act: "개인정보·기밀 분류 기준을 AI 사용 시나리오에 적용", e: "mid" },
+    { t: "AI 결과물을 사람이 검토·책임지는 절차가 있다.", act: "AI 산출물 검토 책임자 및 승인 절차 지정", e: "low" },
+    { t: "AI 관련 법규·윤리 이슈를 모니터링하는 담당이 있다.", act: "법규·윤리 모니터링 담당 지정 및 반기 점검", e: "mid" } ] }
+];
+
+/* 업종 프리셋: 컨설턴트가 조정하는 출발점(예시값) */
+var PRESETS = {
+  "균등(기본)":   { strategy: 1.0, data: 1.0, tech: 1.0, people: 1.0, process: 1.0, gov: 1.0 },
+  "제조":         { strategy: 1.0, data: 1.3, tech: 1.2, people: 1.0, process: 1.3, gov: 0.9 },
+  "유통·서비스":  { strategy: 1.0, data: 1.1, tech: 1.0, people: 1.2, process: 1.3, gov: 0.9 },
+  "금융":         { strategy: 1.0, data: 1.3, tech: 1.0, people: 1.0, process: 1.0, gov: 1.5 },
+  "IT·소프트웨어": { strategy: 1.0, data: 1.2, tech: 1.3, people: 1.1, process: 1.0, gov: 1.0 },
+  "공공·기타":    { strategy: 1.0, data: 1.0, tech: 1.0, people: 1.0, process: 1.0, gov: 1.2 }
+};
+
+var LEVELS = [
+  { min: 80, name: "5단계 · 내재화", desc: "AI가 일상 업무와 의사결정에 정착되어 있고 성과 관리가 이뤄지는 단계" },
+  { min: 60, name: "4단계 · 확산", desc: "검증된 사례를 여러 부서로 넓혀 가는 단계" },
+  { min: 40, name: "3단계 · 시도", desc: "일부 부서에서 파일럿을 수행하며 기반을 갖춰 가는 단계" },
+  { min: 20, name: "2단계 · 인식", desc: "필요성은 인식하나 체계적 실행은 시작되지 않은 단계" },
+  { min: 0,  name: "1단계 · 미착수", desc: "AI 활용을 위한 기반과 계획이 거의 없는 단계" }
+];
+
+function levelOf(score) {
+  for (var i = 0; i < LEVELS.length; i++) if (score >= LEVELS[i].min) return LEVELS[i];
+  return LEVELS[LEVELS.length - 1];
+}
+function qid(a, i) { return a.id + "_" + i; }
+function totalQuestions() { return AREAS.reduce(function (n, a) { return n + a.qs.length; }, 0); }
+function answeredCount(answers) {
+  var n = 0;
+  AREAS.forEach(function (a) { a.qs.forEach(function (q, i) { if (answers[qid(a, i)]) n++; }); });
+  return n;
+}
+function round1(x) { return Math.round(x * 10) / 10; }
+
+/* 채점: 영역 점수 = 응답 평균(1~5)을 0~100으로 환산, 종합 = 가중 평균 */
+function compute(st) {
+  var areas = AREAS.map(function (a) {
+    var vals = [];
+    a.qs.forEach(function (q, i) { var v = st.answers[qid(a, i)]; if (v) vals.push(v); });
+    var complete = vals.length === a.qs.length;
+    var mean = vals.length ? vals.reduce(function (s, v) { return s + v; }, 0) / vals.length : 0;
+    var score = vals.length ? (mean - 1) / 4 * 100 : 0;
+    var w = Number(st.weights[a.id]);
+    if (!(w > 0)) w = 1;
+    var gap = Math.max(0, st.target - score);
+    return { id: a.id, name: a.name, score: round1(score), weight: w, gap: round1(gap),
+      priority: round1(gap * w), complete: complete, answered: vals.length };
+  });
+  var wsum = areas.reduce(function (s, a) { return s + a.weight; }, 0);
+  var overall = round1(areas.reduce(function (s, a) { return s + a.score * a.weight; }, 0) / wsum);
+  var ranked = areas.slice().sort(function (x, y) { return y.priority - x.priority || x.score - y.score; });
+  var rank = {};
+  ranked.forEach(function (a, i) { rank[a.id] = i; });
+
+  var actions = [];
+  AREAS.forEach(function (a) {
+    a.qs.forEach(function (q, i) {
+      var v = st.answers[qid(a, i)];
+      if (v && v <= 3) actions.push({ area: a.name, areaId: a.id, q: q.t, act: q.act, e: q.e, v: v });
+    });
+  });
+  actions.sort(function (x, y) { return rank[x.areaId] - rank[y.areaId] || x.v - y.v; });
+  var roadmap = { low: [], mid: [], high: [] };
+  actions.forEach(function (x) { if (roadmap[x.e].length < 5) roadmap[x.e].push(x); });
+
+  return { areas: areas, overall: overall, level: levelOf(overall), ranked: ranked,
+    actions: actions, roadmap: roadmap, flags: flagsOf(areas),
+    complete: areas.every(function (a) { return a.complete; }) };
+}
+
+/* 영역 간 조합에서 드러나는 구조적 위험 신호 */
+function flagsOf(areas) {
+  var s = {};
+  areas.forEach(function (a) { s[a.id] = a.score; });
+  var out = [];
+  if (s.process >= 60 && s.gov < 40) out.push({ t: "통제 없는 확산 위험",
+    d: "업무 적용은 앞서가지만 거버넌스가 뒤처져 있습니다. 확산 전에 사용 가이드라인과 산출물 검토 책임을 먼저 정해야 합니다." });
+  if (s.tech >= 60 && s.strategy < 40) out.push({ t: "기술 선행·전략 부재",
+    d: "도구와 인프라는 갖췄으나 목적과 성과 기준이 불명확합니다. 투자 대비 효과를 설명하기 어려운 상태가 될 수 있습니다." });
+  if (s.strategy >= 60 && s.people < 40) out.push({ t: "실행 역량 공백",
+    d: "경영진 의지는 높지만 이를 실행할 인력·교육이 부족합니다. 챔피언 지정과 직무별 교육이 선행되어야 합니다." });
+  if (s.process >= 60 && s.data < 40) out.push({ t: "데이터 기반 취약",
+    d: "적용 사례는 있으나 데이터 기반이 약해 확산 시 품질 문제가 생길 수 있습니다. 핵심 데이터 정비를 병행하세요." });
+  if (s.people >= 60 && s.tech < 40) out.push({ t: "도구 접근성 병목",
+    d: "구성원의 의지와 역량에 비해 사용할 수 있는 승인 도구·환경이 부족합니다. 비공식 도구 사용 위험도 함께 점검하세요." });
+  var vals = areas.map(function (a) { return a.score; });
+  var max = Math.max.apply(null, vals), min = Math.min.apply(null, vals);
+  if (max - min >= 40) out.push({ t: "영역 간 불균형",
+    d: "가장 높은 영역과 낮은 영역의 차이가 " + round1(max - min) + "점입니다. 가장 낮은 영역이 전체 성과의 제약 조건이 될 가능성이 큽니다." });
+  if (max < 40) out.push({ t: "전반적 초기 단계",
+    d: "모든 영역이 40점 미만입니다. 전사 과제보다 범위가 좁은 파일럿 1~2건과 기본 가이드라인부터 시작하는 것이 현실적입니다." });
+  return out;
+}
+
+function buildPrompt(st, r) {
+  var c = st.client, L = [];
+  L.push("당신은 기업의 AI 전환(AX)을 돕는 시니어 경영 컨설턴트입니다. 아래 진단 결과만을 근거로 고객 보고서 초안을 한국어로 작성하세요.");
+  L.push("진단 데이터에 없는 수치나 업계 통계를 지어내지 말고, 추정이 필요한 부분은 '가정'이라고 명시하세요.");
+  L.push("");
+  L.push("[고객 정보]");
+  L.push("- 고객사: " + (c.name || "미입력") + " / 업종: " + (c.industry || "미입력") + " / 규모: " + (c.size || "미입력"));
+  L.push("- 핵심 과제·진단 목적: " + (c.goal || "미입력"));
+  L.push("");
+  L.push("[종합 결과] " + r.overall + "점 / 100 (" + r.level.name + "), 목표 수준 " + st.target + "점");
+  L.push("");
+  L.push("[영역별 점수] (점수, 가중치, 목표 대비 격차)");
+  r.areas.forEach(function (a) { L.push("- " + a.name + ": " + a.score + "점, 가중치 " + a.weight + ", 격차 " + a.gap); });
+  L.push("");
+  L.push("[문항별 응답] (1=전혀 아니다 ~ 5=매우 그렇다)");
+  AREAS.forEach(function (a) {
+    a.qs.forEach(function (q, i) {
+      var v = st.answers[qid(a, i)];
+      L.push("- [" + a.name + "] " + q.t + " → " + (v ? v : "무응답"));
+    });
+    if (st.notes[a.id]) L.push("  · 컨설턴트 메모(" + a.name + "): " + st.notes[a.id]);
+  });
+  if (r.flags.length) {
+    L.push("");
+    L.push("[도구가 탐지한 구조적 위험 신호]");
+    r.flags.forEach(function (f) { L.push("- " + f.t + ": " + f.d); });
+  }
+  L.push("");
+  L.push("[요청 산출물]");
+  L.push("1. 경영진 요약 (5문장 이내)");
+  L.push("2. 영역별 진단 소견: 강점, 약점, 근거가 된 응답");
+  L.push("3. 우선 과제 Top 5: 과제명, 기대 효과, 필요 자원, 선행 조건");
+  L.push("4. 90일 실행 로드맵 (30/60/90일 구분, 담당 역할 포함)");
+  L.push("5. 주요 리스크와 대응 방안");
+  L.push("6. 후속 인터뷰에서 추가로 확인해야 할 질문 5가지");
+  return L.join("\n");
+}
+
+/* ===================== 화면 ===================== */
+var KEY = "ax-navigator-v1";
+var state;
+
+function blank() {
+  var d = new Date();
+  var ymd = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  return { client: { name: "", industry: "균등(기본)", size: "", consultant: "", date: ymd, goal: "" },
+    weights: Object.assign({}, PRESETS["균등(기본)"]), target: 70, answers: {}, notes: {},
+    ai: { endpoint: "", model: "" }, aiText: "", aiPrompt: "" };
+}
+function normalize(s) {
+  var b = blank();
+  if (!s || typeof s !== "object") return b;
+  b.client = Object.assign(b.client, s.client || {});
+  b.weights = Object.assign(b.weights, s.weights || {});
+  if (typeof s.target === "number" && s.target >= 40 && s.target <= 100) b.target = s.target;
+  var ans = s.answers || {};
+  AREAS.forEach(function (a) {
+    a.qs.forEach(function (q, i) {
+      var v = Number(ans[qid(a, i)]);
+      if (v >= 1 && v <= 5 && Math.floor(v) === v) b.answers[qid(a, i)] = v;
+    });
+    if (s.notes && typeof s.notes[a.id] === "string") b.notes[a.id] = s.notes[a.id];
+  });
+  b.ai = Object.assign(b.ai, s.ai || {});
+  if (typeof s.aiText === "string" && typeof s.aiPrompt === "string") { b.aiText = s.aiText; b.aiPrompt = s.aiPrompt; }
+  return b;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function load() {
+  try { return normalize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return blank(); }
+}
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+  });
+}
+
+function showTab(name) {
+  ["setup", "survey", "report", "ai"].forEach(function (t) {
+    $("s-" + t).classList.toggle("on", t === name);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#nav button"), function (b) {
+    b.classList.toggle("on", b.dataset.tab === name);
+  });
+  if (name === "report") renderReport();
+  if (name === "ai") { $("prompt-view").textContent = buildPrompt(state, compute(state)); showAiText(); }
+  window.scrollTo(0, 0);
+}
+
+function renderSetup() {
+  var c = state.client;
+  $("c-industry").innerHTML = Object.keys(PRESETS).map(function (k) {
+    return "<option" + (k === c.industry ? " selected" : "") + ">" + esc(k) + "</option>";
+  }).join("");
+  $("c-name").value = c.name; $("c-size").value = c.size; $("c-consultant").value = c.consultant;
+  $("c-date").value = c.date; $("c-goal").value = c.goal;
+  $("target").value = state.target; $("target-val").textContent = state.target;
+  $("weights").innerHTML = AREAS.map(function (a) {
+    return '<label class="f">' + esc(a.name) + ' 가중치<input type="number" min="0.1" max="3" step="0.1" data-w="' +
+      a.id + '" value="' + esc(state.weights[a.id]) + '"></label>';
+  }).join("");
+  $("ai-endpoint").value = state.ai.endpoint; $("ai-model").value = state.ai.model;
+  try { $("ai-key").value = sessionStorage.getItem(KEY + "-key") || ""; } catch (e) {}
+}
+
+function renderSurvey() {
+  $("survey").innerHTML = AREAS.map(function (a, ai) {
+    var qs = a.qs.map(function (q, i) {
+      var id = qid(a, i), cur = state.answers[id];
+      var opts = SCALE.map(function (lab, k) {
+        var v = k + 1;
+        return '<label class="' + (cur === v ? "sel" : "") + '"><input type="radio" name="' + id + '" value="' + v + '"' +
+          (cur === v ? " checked" : "") + ">" + v + ". " + lab + "</label>";
+      }).join("");
+      return '<div class="q"><p>' + (ai + 1) + "-" + (i + 1) + ". " + esc(q.t) + '</p><div class="scale">' + opts + "</div></div>";
+    }).join("");
+    return '<div class="card"><h2>' + (ai + 1) + ". " + esc(a.name) + "</h2>" + qs +
+      '<div class="q"><p>컨설턴트 메모 (인터뷰 근거, 관찰 사항)</p><textarea class="note" data-note="' + a.id + '">' +
+      esc(state.notes[a.id] || "") + "</textarea></div></div>";
+  }).join("");
+  updateProgress();
+}
+function updateProgress() {
+  var n = answeredCount(state.answers), t = totalQuestions();
+  $("prog-text").textContent = "응답 " + n + " / " + t + " 문항";
+  $("prog-bar").style.width = (n / t * 100) + "%";
+}
+
+function radar(areas, target) {
+  var cx = 170, cy = 160, R = 105, n = areas.length;
+  function pt(i, val) {
+    var ang = (-90 + i * 360 / n) * Math.PI / 180, r = R * val / 100;
+    return [round1(cx + r * Math.cos(ang)), round1(cy + r * Math.sin(ang))];
+  }
+  function poly(val) {
+    return areas.map(function (a, i) { return pt(i, typeof val === "number" ? val : a.score).join(","); }).join(" ");
+  }
+  var g = "";
+  [20, 40, 60, 80, 100].forEach(function (v) {
+    g += '<polygon points="' + poly(v) + '" fill="none" stroke="#dfe4ee"/>';
+  });
+  areas.forEach(function (a, i) {
+    var e = pt(i, 100), l = pt(i, 124);
+    g += '<line x1="' + cx + '" y1="' + cy + '" x2="' + e[0] + '" y2="' + e[1] + '" stroke="#dfe4ee"/>';
+    g += '<text x="' + l[0] + '" y="' + (l[1] + 4) + '" font-size="11" text-anchor="middle" fill="#667089">' + esc(a.name) + "</text>";
+  });
+  g += '<polygon points="' + poly(target) + '" fill="none" stroke="#14213d" stroke-dasharray="4 3"/>';
+  g += '<polygon points="' + poly() + '" fill="rgba(15,157,138,.25)" stroke="#0f9d8a" stroke-width="2"/>';
+  areas.forEach(function (a, i) {
+    var p = pt(i, a.score);
+    g += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="#0f9d8a"/>';
+  });
+  return '<svg viewBox="0 0 340 320" width="100%" role="img" aria-label="영역별 점수 레이더 차트">' + g + "</svg>";
+}
+
+function renderReport() {
+  var r = compute(state), c = state.client;
+  var n = answeredCount(state.answers), t = totalQuestions();
+  if (n === 0) {
+    $("report").innerHTML = '<div class="card"><p class="empty">아직 응답한 문항이 없습니다. 진단 문항에 먼저 응답하세요.</p>' +
+      '<div class="row" style="justify-content:center"><button class="btn teal" data-go="survey">진단 문항으로 이동</button></div></div>';
+    return;
+  }
+  var h = "";
+  h += '<div class="card rep-head"><h2>AI 전환(AX) 준비도 진단 보고서</h2></div>';
+  if (!r.complete) h += '<div class="card"><span class="warn">미응답 문항이 ' + (t - n) +
+    "개 있습니다. 아래 점수는 응답한 문항만으로 계산한 잠정치이며, 응답이 없는 영역은 0점으로 표시됩니다.</span></div>";
+
+  h += '<div class="card"><h2>' + esc(c.name || "고객사 미입력") + " 진단 요약</h2>" +
+    '<p class="hint">' + esc([c.industry, c.size, c.date, c.consultant ? "담당 " + c.consultant : ""].filter(Boolean).join(" · ")) + "</p>" +
+    (c.goal ? '<p style="font-size:14px;margin:0 0 14px"><b>진단 목적</b> ' + esc(c.goal) + "</p>" : "") +
+    '<div class="kpi"><div><b>' + r.overall + '</b><span>종합 점수 (100점 만점, 가중 평균)</span></div>' +
+    "<div><b>" + esc(r.level.name) + "</b><span>" + esc(r.level.desc) + "</span></div>" +
+    "<div><b>" + esc(r.ranked[0].name) + "</b><span>최우선 개선 영역 (격차×가중치 기준)</span></div></div></div>";
+
+  var rows = r.ranked.map(function (a, i) {
+    return "<tr><td>" + (i + 1) + "</td><td>" + esc(a.name) + "</td><td>" + a.score + "</td>" +
+      '<td><div class="bar"><i style="width:' + a.score + '%"></i><u style="left:' + state.target + '%"></u></div></td>' +
+      "<td>" + a.gap + "</td><td>" + a.weight + "</td><td>" + a.priority + "</td></tr>";
+  }).join("");
+  h += '<div class="card"><h2>영역별 결과</h2><p class="hint">실선: 현재 수준, 점선: 목표 수준(' + state.target + "점)</p>" +
+    '<div class="two"><div>' + radar(r.areas, state.target) + "</div><div><table><thead><tr><th>순위</th><th>영역</th><th>점수</th><th>현재 / 목표</th>" +
+    "<th>격차</th><th>가중치</th><th>우선도</th></tr></thead><tbody>" + rows + "</tbody></table></div></div></div>";
+
+  h += '<div class="card"><h2>구조적 위험 신호</h2><p class="hint">개별 점수가 아니라 영역 간 조합에서 드러나는 패턴입니다.</p>';
+  h += r.flags.length ? r.flags.map(function (f) {
+    return '<div class="flag"><b>' + esc(f.t) + "</b>" + esc(f.d) + "</div>";
+  }).join("") : '<p class="hint" style="margin:0">정의된 위험 패턴에 해당하는 조합이 없습니다.</p>';
+  h += "</div>";
+
+  h += '<div class="card"><h2>90일 실행 로드맵</h2><p class="hint">응답이 3점 이하인 문항의 개선 과제를 우선도 순으로 배치했습니다. 기간은 과제 난이도에 따른 기본 배정이며 조정이 필요합니다.</p><div class="road">';
+  ["low", "mid", "high"].forEach(function (k) {
+    var items = r.roadmap[k];
+    h += "<div><h4>" + EFFORT[k] + "</h4>";
+    h += items.length ? "<ul>" + items.map(function (x) {
+      return "<li>" + esc(x.act) + "<br><small>" + esc(x.area) + " · 현재 응답 " + x.v + "점</small></li>";
+    }).join("") + "</ul>" : '<small>해당 과제 없음</small>';
+    h += "</div>";
+  });
+  h += "</div></div>";
+
+  var notes = AREAS.filter(function (a) { return state.notes[a.id]; });
+  if (notes.length) {
+    h += '<div class="card"><h2>컨설턴트 메모</h2>' + notes.map(function (a) {
+      return "<h3>" + esc(a.name) + '</h3><p style="font-size:14px;margin:0;white-space:pre-wrap">' + esc(state.notes[a.id]) + "</p>";
+    }).join("") + "</div>";
+  }
+
+  if (state.aiText) {
+    h += '<div class="card"><h2>AI 분석 소견 (초안)</h2><p class="hint">AI가 진단 결과를 바탕으로 생성한 초안입니다. 컨설턴트 검토 후 사용하세요.</p>' +
+      (aiStale() ? '<p class="warn">이 소견을 생성한 뒤 진단 내용이 변경되었습니다. AI 분석을 다시 실행하세요.</p>' : "") +
+      '<p style="font-size:14px;margin:0;white-space:pre-wrap">' + esc(state.aiText) + "</p></div>";
+  }
+
+  h += '<div class="card"><h2>산정 방식</h2><p class="hint" style="margin:0">영역 점수는 문항 응답(1~5) 평균을 0~100으로 환산한 값이고, 종합 점수는 영역 가중 평균입니다. ' +
+    "우선도는 (목표 − 점수) × 가중치입니다. 응답은 자기평가·인터뷰 기반이므로 증빙 확인을 병행해야 하며, 타사 대비 벤치마크는 포함하지 않습니다.</p></div>";
+
+  h += '<div class="row noprint"><button class="btn" id="btn-print">인쇄 / PDF 저장</button>' +
+    '<button class="btn ghost" id="btn-export">결과 내보내기(JSON)</button>' +
+    '<button class="btn teal" data-go="ai">AI 심층 분석 →</button></div>';
+  $("report").innerHTML = h;
+}
+
+function sample() {
+  var s = blank();
+  s.client = { name: "(예시) 한빛정밀", industry: "제조", size: "50~299명", consultant: "홍길동", date: s.client.date,
+    goal: "견적·수주 업무 리드타임 단축과 생성형 AI 전사 도입 타당성 검토" };
+  s.weights = Object.assign({}, PRESETS["제조"]);
+  var v = { strategy: [4, 2, 3, 2], data: [3, 2, 2, 2], tech: [4, 4, 2, 3], people: [2, 3, 4, 1], process: [4, 4, 3, 3], gov: [1, 2, 2, 1] };
+  AREAS.forEach(function (a) { a.qs.forEach(function (q, i) { s.answers[qid(a, i)] = v[a.id][i]; }); });
+  s.notes.gov = "(예시) 영업팀 일부가 개인 계정 AI 도구에 견적서를 입력한 사례 확인. 가이드라인 부재.";
+  s.notes.process = "(예시) 견적서 초안 작성에 생성형 AI 파일럿 진행 중.";
+  return s;
+}
+
+function download(name, text) {
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+}
+
+var TRUNC_NOTE = "\n\n[주의: 이 응답은 길이 제한으로 중간에 끊겼습니다. 완성된 보고서가 아닙니다.]";
+function aiStale() {
+  return !!state.aiText && state.aiPrompt !== buildPrompt(state, compute(state));
+}
+function showAiText() {
+  var out = $("ai-out");
+  out.hidden = !state.aiText;
+  out.textContent = state.aiText;
+  if (aiStale()) $("local-msg").textContent = "아래 결과는 진단 내용 변경 전에 생성된 것입니다.";
+}
+function setAiText(text, prompt) {
+  state.aiText = text; state.aiPrompt = prompt; save(); showAiText();
+}
+
+/* 로컬 서버(server.py)를 통한 Genspark AI 호출 */
+function checkLocal() {
+  if (typeof location === "undefined" || !/^http/.test(location.protocol)) return;
+  fetch("/api/health").then(function (res) { return res.ok ? res.json() : null; }).then(function (j) {
+    if (!j || !j.ok) return;
+    if (j.ai) {
+      $("local-hint").textContent = "로컬 서버를 통해 Genspark AI(" + j.model + ")를 호출합니다. API 키 입력이 필요 없으며, 진단 내용이 Genspark로 전송되고 계정 크레딧이 사용됩니다.";
+      $("btn-local").disabled = false;
+    } else {
+      $("local-hint").textContent = "로컬 서버는 실행 중이지만 Genspark API 키를 찾지 못했습니다. gsk login 후 서버를 다시 실행하세요.";
+    }
+  }).catch(function () {});
+}
+function runLocal() {
+  var msg = $("local-msg"), btn = $("btn-local");
+  if (answeredCount(state.answers) === 0) { msg.textContent = "응답한 문항이 없습니다."; return; }
+  var prompt = buildPrompt(state, compute(state));
+  btn.disabled = true; msg.textContent = "분석 중... (1분 이상 걸릴 수 있습니다)";
+  fetch("/api/analyze", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: prompt })
+  }).then(function (res) {
+    return res.json().then(function (j) {
+      if (!res.ok || typeof j.text !== "string") throw new Error(j.error || "HTTP " + res.status);
+      return j;
+    });
+  }).then(function (j) {
+    setAiText(j.truncated ? j.text + TRUNC_NOTE : j.text, prompt);
+    msg.textContent = j.truncated ? "응답이 길이 제한으로 중간에 끊겼습니다. 다시 실행하세요." : "완료. 진단 보고서에도 포함되었습니다.";
+  }).catch(function (e) {
+    msg.textContent = "실패: " + e.message;
+  }).then(function () { btn.disabled = false; });
+}
+
+function runAI() {
+  var ep = $("ai-endpoint").value.trim(), model = $("ai-model").value.trim(), key = $("ai-key").value.trim();
+  var msg = $("ai-msg");
+  if (!ep || !model || !key) { msg.textContent = "엔드포인트, 모델명, API 키를 모두 입력하세요."; return; }
+  if (!/^https:\/\//i.test(ep)) { msg.textContent = "엔드포인트는 https:// 로 시작해야 합니다."; return; }
+  if (answeredCount(state.answers) === 0) { msg.textContent = "응답한 문항이 없습니다."; return; }
+  var btn = $("btn-ai");
+  var prompt = buildPrompt(state, compute(state));
+  btn.disabled = true; msg.textContent = "분석 중...";
+  fetch(ep, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+    body: JSON.stringify({ model: model, messages: [{ role: "user", content: prompt }] })
+  }).then(function (res) {
+    return res.text().then(function (body) {
+      if (!res.ok) throw new Error("HTTP " + res.status + " " + body.slice(0, 300));
+      var j = JSON.parse(body);
+      var ch = j && j.choices && j.choices[0];
+      var text = ch && ch.message && ch.message.content;
+      if (typeof text !== "string" || !text) throw new Error("응답에서 본문을 찾지 못했습니다.");
+      return { text: text, truncated: ch.finish_reason === "length" || ch.finish_reason === "max_tokens" };
+    });
+  }).then(function (j) {
+    setAiText(j.truncated ? j.text + TRUNC_NOTE : j.text, prompt);
+    msg.textContent = j.truncated ? "응답이 길이 제한으로 중간에 끊겼습니다." : "완료. 결과는 위 영역과 진단 보고서에 표시됩니다.";
+  }).catch(function (e) {
+    msg.textContent = "실패: " + e.message + " (브라우저에서 직접 호출이 막힌 경우 방법 A를 사용하세요)";
+  }).then(function () { btn.disabled = false; });
+}
+
+function init() {
+  state = load();
+  renderSetup(); renderSurvey(); checkLocal();
+
+  document.addEventListener("click", function (ev) {
+    var el = ev.target.closest("button");
+    if (!el) return;
+    if (el.dataset.tab) return showTab(el.dataset.tab);
+    if (el.dataset.go) return showTab(el.dataset.go);
+    if (el.id === "btn-print") return window.print();
+    if (el.id === "btn-export") return download("ax-diagnosis.json", JSON.stringify({ input: state, result: compute(state) }, null, 2));
+    if (el.id === "btn-sample") {
+      if (answeredCount(state.answers) && !confirm("현재 입력을 예시 데이터로 덮어씁니다. 계속할까요?")) return;
+      state = sample(); save(); renderSetup(); renderSurvey(); return showTab("report");
+    }
+    if (el.id === "btn-reset") {
+      if (!confirm("입력한 모든 내용을 삭제합니다. 계속할까요?")) return;
+      state = blank(); save(); renderSetup(); renderSurvey(); return;
+    }
+    if (el.id === "btn-import") return $("file").click();
+    if (el.id === "btn-ai") return runAI();
+    if (el.id === "btn-local") return runLocal();
+    if (el.id === "btn-copy") {
+      var text = buildPrompt(state, compute(state)), m = $("copy-msg");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { m.textContent = "복사했습니다."; },
+          function () { m.textContent = "복사 권한이 없습니다. 아래 내용을 직접 선택해 복사하세요."; });
+      } else { m.textContent = "아래 내용을 직접 선택해 복사하세요."; }
+    }
+  });
+
+  $("file").addEventListener("change", function () {
+    var f = this.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var j = JSON.parse(rd.result);
+        state = normalize(j.input || j); save(); renderSetup(); renderSurvey(); showTab("report");
+      } catch (e) { alert("JSON 파일을 읽을 수 없습니다."); }
+    };
+    rd.readAsText(f); this.value = "";
+  });
+
+  var fields = { "c-name": "name", "c-size": "size", "c-consultant": "consultant", "c-date": "date", "c-goal": "goal" };
+  document.addEventListener("input", function (ev) {
+    var el = ev.target;
+    if (fields[el.id]) state.client[fields[el.id]] = el.value;
+    else if (el.id === "target") { state.target = Number(el.value); $("target-val").textContent = el.value; }
+    else if (el.dataset.w) { var w = Number(el.value); if (w > 0) state.weights[el.dataset.w] = w; }
+    else if (el.dataset.note) state.notes[el.dataset.note] = el.value;
+    else if (el.id === "ai-endpoint") state.ai.endpoint = el.value;
+    else if (el.id === "ai-model") state.ai.model = el.value;
+    else if (el.id === "ai-key") { try { sessionStorage.setItem(KEY + "-key", el.value); } catch (e) {} return; }
+    else return;
+    save();
+  });
+  document.addEventListener("change", function (ev) {
+    var el = ev.target;
+    if (el.id === "c-industry") {
+      state.client.industry = el.value;
+      state.weights = Object.assign({}, PRESETS[el.value]);
+      save(); renderSetup();
+    } else if (el.type === "radio" && el.name) {
+      state.answers[el.name] = Number(el.value);
+      Array.prototype.forEach.call(el.closest(".scale").children, function (l) { l.classList.remove("sel"); });
+      el.parentNode.classList.add("sel");
+      save(); updateProgress();
+    }
+  });
+}
+
+if (typeof document !== "undefined") init();
+</script>
+</body>
+</html>
